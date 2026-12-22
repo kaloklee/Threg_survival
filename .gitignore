@@ -1,0 +1,19 @@
+# Compiled CmdStan binaries (no extension) inside stan/
+stan/*
+!stan/*.stan
+
+# R / RStudio artifacts
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+
+# Temporary Stan outputs
+*.csv
+*.hpp
+*.o
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*~
