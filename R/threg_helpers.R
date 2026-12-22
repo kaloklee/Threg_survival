@@ -127,14 +127,16 @@ prep_threg_tvc_data <- function(data,
   out
 }
 
-#' Extract and summarize posterior survival curves `S_pred[p, g]` from a cmdstanr fit
+#' Extract and summarize posterior survival curves (`S_pred` or `S_avg`) from a cmdstanr fit
 summarize_survival_draws <- function(fit,
                                      t_grid,
                                      labels = NULL,
-                                     probs = c(0.05, 0.5, 0.95)) {
-  draws <- fit$draws(variables = "S_pred", format = "draws_matrix")
+                                     probs = c(0.05, 0.5, 0.95),
+                                     var = "S_pred") {
+  draws <- fit$draws(variables = var, format = "draws_matrix")
   cn <- colnames(draws)
-  idx <- regmatches(cn, regexec("^S_pred\\[([0-9]+),([0-9]+)\\]$", cn))
+  pat <- paste0("^", var, "\\[([0-9]+),([0-9]+)\\]$")
+  idx <- regmatches(cn, regexec(pat, cn))
   p_idx <- vapply(idx, function(m) as.integer(m[2]), integer(1))
   g_idx <- vapply(idx, function(m) as.integer(m[3]), integer(1))
 
@@ -169,6 +171,68 @@ summarize_survival_draws <- function(fit,
 
   out <- rbind(t0_df, df)
   out[order(out$profile_id, out$time), ]
+}
+
+#' Prepare Stan data list for Pennell, Whitmore & Lee (2010) model
+#' Works with `stan/threg_static_pennell2010.stan`.
+prep_threg_pennell_data <- function(data,
+                                    time_col,
+                                    event_col,
+                                    formula_x0 = ~ 1,
+                                    formula_mu = ~ 1,
+                                    pred_data = NULL,
+                                    t_grid = NULL,
+                                    tau = 1.0,
+                                    lambda_shape = 2.0,
+                                    lambda_rate = 0.5,
+                                    prior_sd_x0 = 10.0,
+                                    prior_sd_mu = 5.0,
+                                    N_mc = 200L) {
+  y <- as.numeric(data[[time_col]])
+  event <- as.integer(data[[event_col]])
+  if (any(is.na(y)) || any(y <= 0)) stop("All survival times must be > 0 and non-missing.")
+  if (any(!(event %in% c(0L, 1L)))) stop("Event indicator must be 0 or 1.")
+
+  X_x0 <- model.matrix(formula_x0, data = data)
+  X_mu <- model.matrix(formula_mu, data = data)
+
+  if (!is.null(pred_data) && !is.null(t_grid) && length(t_grid) > 0) {
+    X_pred_x0 <- model.matrix(formula_x0, data = pred_data)
+    X_pred_mu <- model.matrix(formula_mu, data = pred_data)
+    N_pred <- nrow(pred_data)
+    N_grid <- length(t_grid)
+    t_grid_use <- as.numeric(t_grid)
+  } else {
+    N_pred <- 0L
+    N_grid <- 0L
+    X_pred_x0 <- matrix(0, nrow = 0, ncol = ncol(X_x0))
+    X_pred_mu <- matrix(0, nrow = 0, ncol = ncol(X_mu))
+    t_grid_use <- numeric(0)
+  }
+
+  out <- list(
+    N = length(y),
+    y = y,
+    event = event,
+    K_x0 = ncol(X_x0),
+    X_x0 = unname(X_x0),
+    K_mu = ncol(X_mu),
+    X_mu = unname(X_mu),
+    tau = tau,
+    lambda_shape = lambda_shape,
+    lambda_rate = lambda_rate,
+    prior_sd_x0 = prior_sd_x0,
+    prior_sd_mu = prior_sd_mu,
+    N_pred = N_pred,
+    X_pred_x0 = unname(X_pred_x0),
+    X_pred_mu = unname(X_pred_mu),
+    N_grid = N_grid,
+    t_grid = t_grid_use,
+    N_mc = as.integer(N_mc)
+  )
+  attr(out, "col_names_x0") <- colnames(X_x0)
+  attr(out, "col_names_mu") <- colnames(X_mu)
+  out
 }
 
 #' Predict posterior cumulative survival along a time-varying covariate trajectory

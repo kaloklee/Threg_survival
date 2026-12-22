@@ -2,6 +2,9 @@
 stan/*
 !stan/*.stan
 
+# Local-only experimental models (kept locally, not pushed to GitHub)
+stan/threg_static_re_mvn.stan
+
 # R / RStudio artifacts
 .Rhistory
 .RData

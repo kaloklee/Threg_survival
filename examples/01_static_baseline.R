@@ -4,8 +4,7 @@
 #   1. Standalone pure-R MLE (`R/threg_markov_mle.R`)
 #   2. Fixed-effects Bayesian TR (`stan/threg_static.stan`)
 #   3. Random-drift Bayesian TR (`stan/threg_static_re_mu.stan`)
-#   4. Correlated bivariate random-effects TR (`stan/threg_static_re_mvn.stan`)
-#   5. Survival curve comparison against Kaplan-Meier on `survival::lung`
+#   4. Survival curve comparison against Kaplan-Meier on `survival::lung`
 #
 # Run from the repository root:
 #   Rscript examples/01_static_baseline.R
@@ -111,37 +110,7 @@ fit_re_mu <- mod_re_mu$sample(
 )
 print(fit_re_mu$summary(variables = c("b_lny0", "a_mu", "a_sig", "b_mu")))
 
-# ---- 5. Bayesian Correlated Bivariate RE TR (stan/threg_static_re_mvn.stan) ----
-cat("\n=== 4) Bayesian Correlated Bivariate RE TR (stan/threg_static_re_mvn.stan) ===\n")
-stan_data_re_mvn <- prep_threg_static_data(
-  data = df,
-  time_col = "time_wk",
-  event_col = "event",
-  formula_y0 = ~ female,
-  formula_mu = ~ female,
-  pred_data = pred_df,
-  t_grid = t_grid,
-  drop_intercept_y0 = TRUE,
-  drop_intercept_mu = TRUE,
-  prior_sd_y0 = 2.5,
-  prior_sd_mu = 2.5,
-  N_mc = 200L
-)
-
-mod_re_mvn <- cmdstan_model("stan/threg_static_re_mvn.stan", quiet = TRUE)
-fit_re_mvn <- mod_re_mvn$sample(
-  data = stan_data_re_mvn,
-  seed = 123,
-  chains = 4,
-  parallel_chains = 4,
-  iter_warmup = 1000,
-  iter_sampling = 1000,
-  adapt_delta = 0.9,
-  refresh = 0
-)
-print(fit_re_mvn$summary(variables = c("chi", "tau", "Omega[1,2]", "b_lny0", "b_mu")))
-
-# ---- 6. Plot Kaplan-Meier vs Bayesian Posterior Survival Curves ----
+# ---- 5. Plot Kaplan-Meier vs Bayesian Posterior Survival Curves ----
 km_fit <- survfit(Surv(time_wk, event) ~ female, data = df)
 km_strata <- rep(c("Male", "Female"), km_fit$strata)
 km_df <- data.frame(
